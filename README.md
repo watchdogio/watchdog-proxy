@@ -29,6 +29,12 @@ After consent, include the script once in your website head.
 
 Native apps should send events to your HTTPS endpoint with the same public site ID. A missing Origin is valid in relaxed mode. Strict sites reject missing or unrelated origins. The proxy preserves the actual Origin when present and lets the collector enforce the policy.
 
+## Session recording
+
+The browser tracker follows your site's recording setting. On eligible pageviews the proxy passes through `Watchdog-Recording: check` from the collector's 202 response. The browser then checks permission. Allow `https://t.watchdog.io` for replay scripts and connections if you use a Content Security Policy.
+
+Add `data-recording="off"` to the script to disable detection for a document. The proxy sends `Watchdog-Recording-Detection: off` to the collector and suppresses the check. Keep the tracker off private pages.
+
 ## Test and verify
 
 Run `node test.mjs` for offline tests with a stubbed upstream. Tests cover spoofed headers, timing rows, missing configuration, origins, site mismatches, malformed input, request size, redirects and timeout handling.

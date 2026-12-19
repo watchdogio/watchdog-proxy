@@ -53,6 +53,8 @@ export async function insights(req, clientIP, config = process.env) {
       return empty(400)
     }
     if (batch.site !== site) return empty(403)
+    const disabled = batch.recording_disabled === true ||
+      req.headers['watchdog-recording-detection'] === 'off'
 
     const headers = {
       'Content-Type': 'text/plain;charset=UTF-8',
@@ -61,11 +63,16 @@ export async function insights(req, clientIP, config = process.env) {
       'Watchdog-Proxy-Key': key
     }
     if (req.headers.origin !== undefined) headers.Origin = req.headers.origin
+    if (disabled) headers['Watchdog-Recording-Detection'] = 'off'
     const response = await fetch(collector, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000), headers, body
     })
     await response.body?.cancel()
-    return empty(response.status)
+    const result = empty(response.status)
+    if (!disabled && response.status === 202 && response.headers.get('Watchdog-Recording') === 'check') {
+      result.headers['Watchdog-Recording'] = 'check'
+    }
+    return result
   } catch (error) {
     return empty(error.name === 'TimeoutError' ? 504 : 502)
   }

@@ -46,3 +46,24 @@ assert.equal((await insights(request('', {}, 'PUT'), ip, config)).status, 405)
 assert.equal(calls, 3)
 globalThis.fetch = async () => { throw new DOMException('Timeout', 'TimeoutError') }
 assert.equal((await insights(request(), ip, config)).status, 504)
+
+const optOut = 'Watchdog-Recording-Detection'
+const signal = 'Watchdog-Recording'
+const beacon = JSON.stringify({ ...JSON.parse(body), recording_disabled: true })
+for (const [payload, override, status, flag, disabled, check] of [
+  [body, {}, 202, 'check', false, true],
+  [body, { 'watchdog-recording-detection': 'off' }, 202, 'check', true, false],
+  [beacon, {}, 202, 'check', true, false],
+  [body, { 'watchdog-recording-detection': 'unknown' }, 202, 'other', false, false],
+  [body, {}, 403, 'check', false, false]
+]) {
+  let sent
+  globalThis.fetch = async (_, options) => {
+    sent = options.headers
+    return new Response(null, { status, headers: { [signal]: flag, 'Set-Cookie': 'private' } })
+  }
+  const reply = await insights(request(payload, override), ip, config)
+  assert.equal(sent[optOut], disabled ? 'off' : undefined)
+  assert.equal(reply.status, status)
+  assert.deepEqual(reply.headers, { 'Cache-Control': 'no-store', ...(check ? { [signal]: 'check' } : {}) })
+}
