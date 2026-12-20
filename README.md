@@ -42,3 +42,25 @@ Run `node test.mjs` for offline tests with a stubbed upstream. Tests cover spoof
 On a staging site verify script GET returns 200 and POST returns 202. A 204 indicates discarded data. Check **Installation** for the proxy receipt. Only a real same-origin browser installation can establish first-party verification. Preserve the collector status and never retry a lost response automatically.
 
 See the [wire contract](https://watchdog.io/docs/first-party) and [native app guide](https://watchdog.io/docs/native-apps).
+
+## Optional server errors
+
+Copy `server-errors.mjs` from the [Node.js integration](https://github.com/watchdogio/watchdog-proxy) into your server project. Keep your existing analytics route. For Express, register the error middleware after the routes and before your final error handler.
+
+```js
+import { createReporter } from "./server-errors.mjs"
+
+const reporter = createReporter({
+  siteId: process.env.WATCHDOG_SITE_ID,
+  key: process.env.WATCHDOG_PROXY_KEY,
+  framework: "Express",
+  runtime: process.version,
+  environment: process.env.NODE_ENV,
+  release: process.env.WATCHDOG_RELEASE,
+})
+app.use(reporter.errorMiddleware)
+```
+
+For promise-based handlers use `reporter.wrapHandler(handler, "/orders/:id")` with your normal exception handler outside it. The wrapper rethrows the original exception. Use `await reporter.captureException(error)` for jobs.
+
+Only install the error hook on your backend. Review redaction, opt-in notifications and [explicit replay links](https://watchdog.io/docs/server-errors) before enabling reports. Server collection can be disabled independently under **Settings → Errors**.
